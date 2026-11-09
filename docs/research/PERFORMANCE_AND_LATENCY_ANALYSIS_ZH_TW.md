@@ -418,6 +418,47 @@ CW 不放入本節的正式 Before/After 加速表（見 16.3 節），僅以獨
 
 **Opt-in 選項之回歸驗證：** `experiments/validate_attack_mkldnn_b1_integration.py`（輸出 `results/accel_phase1_final_integration_<timestamp>/`）檢查：(A) 選項關閉時與修改前路徑位元一致；(B) 選項開啟時 PGD／BIM B=1 的語意分類；(C) 以執行期探針驗證 FGSM、B>1、clean inference 不受影響，以及例外時狀態會還原；(E) 短時間溫控延遲方向檢查。該驗證已於 Raspberry Pi 5 完成（`results/accel_phase1_final_integration_20260927_153520/`），`overall = PASS`。選項關閉時，FGSM、PGD 與 BIM 各 88/88 與修改前路徑一致；選項開啟時，PGD 88/88 位元一致，BIM 87/88 位元一致，另 1 筆為語意一致（PAM4、6 dB、index 1），`SEMANTIC_DIFFERENT` 與 `INVALID` 皆為 0。完整 `apply()` 路徑之延遲方向檢查在 88 對 `THERMAL_CLEAN` 樣本中，中位數為 PGD 46.76 → 39.52 ms、BIM 48.04 → 40.80 ms。此路徑包含 `apply()` 內部 clean forward 與狀態輸出，因此其絕對延遲不可與 Phase 1D-3 基準路徑直接比較。
 
+**驗證器初始狀態誤判之技術說明與本輪（2026-11-09）複現驗證：** `experiments/validate_attack_mkldnn_b1_integration.py` 以 `legacy = AttackAdapter(...)` 與 `opt = AttackAdapter(..., b1_pgd_bim_mkldnn_off=True)` 各自建立一個 `Model01Wrapper`。`Model01Wrapper` 屬於 `torch.nn.Module`，依 PyTorch 慣例，新建構的模組預設處於 `training=True`，直到第一次呼叫 `apply()`（或其參照路徑）於 `finally` 區塊中呼叫 `.eval()` 為止；此行為屬 adapter 既有設計，與 Phase 1 之 mkldnn B=1 改動無關。若驗證器在呼叫 `apply()` 之前即以剛建構完成的狀態作為不變量比對基準，第一次呼叫觸發的 `training: True → False` 轉換會被誤判為「模型狀態被本次呼叫改變」，進而觸發驗證器自身的不變量比對失敗並中止執行，此即先前討論之 false abort。現行驗證器於比對基準建立前，先對兩個 wrapper 各執行一次 `.eval()`（與 `apply()` 自身 `finally` 區塊的作用相同），稱為 canonicalization，再以 canonicalization 之後的狀態作為後續每次呼叫的不變量比對基準。
+
+本輪執行完整驗證（非 `--diagnose-state` 子集模式）所生成之 `state_diagnostics.json`（`results/accel_phase1_final_integration_20261109_220057/state_diagnostics.json`）記錄：
+
+- 剛建構完成時，僅 `legacy_wrapper/<root>` 與 `opt_wrapper/<root>` 這兩個頂層模組處於 `training=True`；其餘已列舉之子模組與 `awn` 模型本身皆非如此。
+- Canonicalization 造成的狀態差異（`changed_fields`）僅限於 `module_training` 欄位，且僅限於上述兩個頂層模組；mkldnn 啟用狀態、intra／inter-op 執行緒數、numpy RNG 狀態等其餘不變量欄位皆未受影響。Canonicalization 之後，`modules_in_training_mode_after` 為空集合。
+- 全程（Section A，FGSM／PGD／BIM 各 88 筆）逐次呼叫之狀態比對（`call_mismatches`）為空集合，即沒有任何一次 `apply()` 呼叫使模型或流程狀態偏離 canonicalization 後的基準。
+
+上述結果與先前討論之診斷結論（fresh construction 時僅兩個 wrapper root 為 `training=True`；canonicalization 僅改變 `module_training`；per-call state mismatches 為 0）一致。先前之 3 筆 FGSM 診斷子集未在本輪以獨立檔案形式重新產生；本輪改以全量 88 筆 FGSM／PGD／BIM（Section A）之逐次狀態比對涵蓋同一範圍，結果同為 0 mismatch，對照樣本數較原診斷更廣。
+
+**本輪 full validation 設計與各項 regression gate：** 本輪於 Raspberry Pi 5（4× Cortex-A76，intra-op 4／inter-op 1，PyTorch 2.14.0+cpu）執行 `experiments/validate_attack_mkldnn_b1_integration.py --attack-temperature 1.0`（未使用 `--diagnose-state`，即完整驗證）。執行時因目前工作副本 `.venv` 未安裝 torch／torchattacks，改用同主機上已安裝兩者之 `.venv`；並因目前工作副本缺少 `--formal-dir` 預設路徑 `results/cpu_full_matrix_20260921_seedaligned`，改以 SHA-256 核對內容一致的同一份正式 CPU 基準資料複本。兩者皆為唯讀參照，過程中未更動任何正式結果或原始碼。各項 regression gate 之結果：
+
+| Gate | 內容 | 本輪結果 |
+|---|---|---|
+| 1 | Section A（選項關閉與修改前路徑之回歸） | FGSM／PGD／BIM 各 88/88 位元一致，PASS |
+| 2 | Section B（選項開啟時 PGD／BIM B=1 之整合） | PGD 88/88 位元一致；BIM 87/88 位元一致＋1 筆語意一致（PAM4、6 dB、index 1），PASS |
+| 3 | `SEMANTIC_DIFFERENT` | PGD／BIM 均為 0 |
+| 4 | `INVALID` | PGD／BIM 均為 0 |
+| 5 | FGSM 不套用優化 | Section C 探針 `fgsm_b1_option_on_not_applied`：`meta_applied=false`，`atk` 執行期間 mkldnn 維持啟用，PASS |
+| 6 | PGD／BIM B>1 不套用優化 | Section C 探針 `pgd_b2_option_on_not_applied`／`bim_b2_option_on_not_applied`：`meta_applied=false`，PASS |
+| 7 | Clean inference 之 mkldnn 狀態 | Section C 探針 `clean_inference_before`／`clean_inference_after`：前向傳播狀態皆為啟用，PASS |
+| 8 | 例外狀態復原 | Section C 探針 `pgd_b1_option_on_synthetic_exception`（`atk()` 內丟出例外，`apply()` 依設計退回 fallback，`attack_status=fallback`）與 `helper_restores_after_exception`（例外傳出後 mkldnn 狀態仍復原為啟用），PASS |
+| 9 | 延遲 sanity check | 見下表，PASS（屬 sanity 性質，非效能宣稱） |
+
+Section C 全部 12 項探針（另含呼叫前全域狀態為停用時之還原檢查 `pgd_b1_option_on_previous_state_false`，與選項關閉時 PGD／BIM 預設路徑之對照）皆為 `pass: true`，`all_pass = true`。
+
+延遲 sanity check（Section E，88 對樣本，ABBA 配對，完整 `apply()` 路徑）：
+
+| 攻擊 | 配對差中位數 | 選項開啟較快之配對比例 | 溫控狀態 | 方向判定 | 輸出位元重現 |
+|---|---|---|---|---|---|
+| PGD | −7.58 ms | 81.8%（低於 90% 門檻） | THERMAL_CLEAN | NOT_CONFIRMED | 是 |
+| BIM | −7.22 ms | 96.6% | THERMAL_CLEAN | CONFIRMED | 是 |
+
+兩者配對差中位數皆為負值，方向與 Phase 1D-3（PGD −6.20 ms、BIM −6.19 ms）一致；PGD 因較快配對比例未達 90% 門檻，判定為 `NOT_CONFIRMED`。依驗證器自身規則（`rules.latency`：sanity only，direction reported，not a new performance study），此結果不影響 `overall` 判定；兩種攻擊之輸出皆 100% 位元重現，為 Gate 9 實際檢查之內容。
+
+**Full validation 結果：** `results/accel_phase1_final_integration_20261109_220057/validation.json` 之 `overall = "PASS"`，`failures = []`。`manifest.json` 記錄之 `attack_adapter_py_sha256`（`ebe9f16d...`）與 `this_script_sha256`（`378bb48e...`）皆與目前工作副本中對應檔案之 SHA-256 完全一致，確認本輪驗證針對的是現行、未經修改之 `src/adapters/attack_adapter.py` 與驗證器本身。
+
+**與 Attack Adapter 原有語義之關係：** 本輪未對 `src/adapters/attack_adapter.py` 或驗證器進行任何修改；`b1_pgd_bim_mkldnn_off` 預設為 `False`，其行為、適用範圍（僅 PGD／BIM、僅 B=1）與還原機制與本節前段既有說明完全相同。先前討論之 false abort 來自驗證器對 wrapper 剛建構完成時狀態的比對基準選擇，與 Attack Adapter 之攻擊語義、mkldnn 範圍控制或還原邏輯本身無關；本輪之複現與 full validation 結果未發現任何需要變更 Attack Adapter 實作之證據。
+
+**本輪限制：** 本輪執行環境與正式 Phase 1D-3／既有 2026-09-27 回歸驗證之執行環境不完全相同：Python 套件安裝位置與正式 CPU 基準資料所在目錄皆因目前工作副本現狀而改用同主機上另一份複本，兩者之設定檔與資料 SHA-256 已核對一致，屬環境完整性限制而非方法學變更。PGD 延遲方向本輪判定為 `NOT_CONFIRMED`（81.8% 配對較快，低於 90% 門檻），與 2026-09-27 之結果存在差異，可能反映單次量測之溫控與系統負載變異；此差異不影響本節前段 Phase 1D-3 配對量測之結論，亦不影響本輪 regression gate 1 至 9 之 PASS 結果，因延遲方向判定與正確性 regression gate 屬不同檢查層級，詳見驗證器 `rules` 欄位之判定依據。本輪之 3 筆 FGSM 子集診斷未以獨立檔案保存；其結論已由本輪全量 88 筆 Section A 狀態比對涵蓋並確認。
+
 **限制：** 延遲數字為 Phase 1D-3 基準路徑（重用 clean prediction）的測量值，不等於整條 pipeline 的端到端延遲；結果依賴目前 PyTorch 建置的後端路由（B=1 卷積不經 oneDNN），PyTorch／oneDNN／OpenBLAS 版本變更後須重新驗證。本選項為預設關閉之實驗選項，未套用於正式 pipeline（`src/utils/pipeline.py` 與正式設定），不作為攻擊加速方法。
 
 ---

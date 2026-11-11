@@ -1,0 +1,162 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="520" viewBox="0 0 1000 520" font-family="'Noto Sans CJK TC','Noto Sans TC','Microsoft JhengHei','PingFang TC',Arial,sans-serif" font-size="12">
+<title>RadioML OOD by AWN layer</title>
+<rect width="1000" height="520" fill="#ffffff"/>
+<text x="20.0" y="26.0" font-size="15" text-anchor="start" fill="#0b0b0b" font-weight="bold">Real-RF 相對 RadioML reference 之位置（逐層）</text>
+<text x="70.0" y="56.0" font-size="13" text-anchor="start" fill="#0b0b0b" font-weight="bold">(a) 至 RadioML centroid 距離超出 held-out p99 之比例</text>
+<line x1="70.0" y1="390.0" x2="470.0" y2="390.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="394.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">0%</text>
+<line x1="70.0" y1="326.0" x2="470.0" y2="326.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="330.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">20%</text>
+<line x1="70.0" y1="262.0" x2="470.0" y2="262.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="266.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">40%</text>
+<line x1="70.0" y1="198.0" x2="470.0" y2="198.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="202.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">60%</text>
+<line x1="70.0" y1="134.0" x2="470.0" y2="134.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="138.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">80%</text>
+<line x1="70.0" y1="70.0" x2="470.0" y2="70.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="64.0" y="74.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">100%</text>
+<line x1="70.0" y1="390.0" x2="470.0" y2="390.0" stroke="#9b9a95" stroke-width="1"/>
+<line x1="70.0" y1="70.0" x2="70.0" y2="390.0" stroke="#9b9a95" stroke-width="1"/>
+<line x1="90.0" y1="390.0" x2="90.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="90.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">R0</text>
+<line x1="130.0" y1="390.0" x2="130.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="130.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L0</text>
+<line x1="170.0" y1="390.0" x2="170.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="170.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L1</text>
+<line x1="210.0" y1="390.0" x2="210.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="210.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L2</text>
+<line x1="250.0" y1="390.0" x2="250.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="250.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L3</text>
+<line x1="290.0" y1="390.0" x2="290.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="290.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L4</text>
+<line x1="330.0" y1="390.0" x2="330.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="330.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L5</text>
+<line x1="370.0" y1="390.0" x2="370.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="370.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L6</text>
+<line x1="410.0" y1="390.0" x2="410.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="410.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L7</text>
+<line x1="450.0" y1="390.0" x2="450.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="450.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L8</text>
+<polyline fill="none" stroke="#8a8984" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="2,3" points="90.0,386.8 130.0,386.8 170.0,386.8 210.0,386.8 250.0,386.8 290.0,386.8 330.0,386.8 370.0,386.8 410.0,386.8 450.0,386.8"/>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" points="90.0,108.4 130.0,390.0 170.0,390.0 210.0,70.0 250.0,70.0 290.0,71.0 330.0,70.0 370.0,70.0 410.0,70.5 450.0,390.0"/>
+<circle cx="90.0" cy="108.4" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="130.0" cy="390.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="170.0" cy="390.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="210.0" cy="70.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="250.0" cy="70.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="290.0" cy="71.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="330.0" cy="70.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="370.0" cy="70.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="410.0" cy="70.5" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="450.0" cy="390.0" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6,4" points="90.0,74.7 130.0,390.0 170.0,390.0 210.0,70.0 250.0,70.0 290.0,70.0 330.0,70.0 370.0,70.0 410.0,70.0 450.0,390.0"/>
+<circle cx="90.0" cy="74.7" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="130.0" cy="390.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="170.0" cy="390.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="210.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="250.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="290.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="330.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="370.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="410.0" cy="70.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="450.0" cy="390.0" r="4" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<polyline fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" points="90.0,108.0 130.0,390.0 170.0,390.0 210.0,73.2 250.0,70.0 290.0,89.0 330.0,70.0 370.0,70.0 410.0,70.0 450.0,386.8"/>
+<rect x="86.0" y="104.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="126.0" y="386.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="166.0" y="386.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="206.0" y="69.2" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="246.0" y="66.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="286.0" y="85.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="326.0" y="66.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="366.0" y="66.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="406.0" y="66.0" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<rect x="446.0" y="382.8" width="8" height="8" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<polyline fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6,4" points="90.0,70.0 130.0,390.0 170.0,390.0 210.0,70.0 250.0,70.0 290.0,70.0 330.0,70.0 370.0,70.0 410.0,70.0 450.0,390.0"/>
+<rect x="86.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="126.0" y="386.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="166.0" y="386.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="206.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="246.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="286.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="326.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="366.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="406.0" y="66.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<rect x="446.0" y="386.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<line x1="80" y1="440" x2="106" y2="440" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="93" cy="440" r="4.5" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<text x="114.0" y="444.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Drift candidate</text>
+<line x1="80" y1="460" x2="106" y2="460" stroke="#2a78d6" stroke-width="2" stroke-dasharray="6,4"/>
+<circle cx="93" cy="460" r="4.5" fill="#ffffff" stroke="#2a78d6" stroke-width="2"/>
+<text x="114.0" y="464.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Drift noise-only</text>
+<line x1="260" y1="440" x2="286" y2="440" stroke="#eb6834" stroke-width="2"/>
+<rect x="268.5" y="435.5" width="9" height="9" fill="#eb6834" stroke="#eb6834" stroke-width="2"/>
+<text x="294.0" y="444.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Burst candidate</text>
+<line x1="260" y1="460" x2="286" y2="460" stroke="#eb6834" stroke-width="2" stroke-dasharray="6,4"/>
+<rect x="268.5" y="455.5" width="9" height="9" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<text x="294.0" y="464.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Burst noise-only</text>
+<line x1="80" y1="486" x2="106" y2="486" stroke="#8a8984" stroke-width="2" stroke-dasharray="2,3"/>
+<text x="114.0" y="490.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">RadioML held-out（約 1%）</text>
+<text x="560.0" y="56.0" font-size="13" text-anchor="start" fill="#0b0b0b" font-weight="bold">(b) 至最近 RadioML cell 距離 ÷ RadioML held-out（log）</text>
+<line x1="580.0" y1="390.0" x2="960.0" y2="390.0" stroke="#e4e3df" stroke-width="1"/>
+<text x="574.0" y="394.0" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">0.1×</text>
+<line x1="580.0" y1="323.6" x2="960.0" y2="323.6" stroke="#e4e3df" stroke-width="1"/>
+<text x="574.0" y="327.6" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">0.3×</text>
+<line x1="580.0" y1="250.9" x2="960.0" y2="250.9" stroke="#e4e3df" stroke-width="1"/>
+<text x="574.0" y="254.9" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">1×</text>
+<line x1="580.0" y1="184.6" x2="960.0" y2="184.6" stroke="#e4e3df" stroke-width="1"/>
+<text x="574.0" y="188.6" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">3×</text>
+<line x1="580.0" y1="111.9" x2="960.0" y2="111.9" stroke="#e4e3df" stroke-width="1"/>
+<text x="574.0" y="115.9" font-size="11" text-anchor="end" fill="#52514e" font-weight="normal">10×</text>
+<line x1="580.0" y1="390.0" x2="960.0" y2="390.0" stroke="#9b9a95" stroke-width="1"/>
+<line x1="580.0" y1="70.0" x2="580.0" y2="390.0" stroke="#9b9a95" stroke-width="1"/>
+<line x1="599.0" y1="390.0" x2="599.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="599.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">R0</text>
+<line x1="637.0" y1="390.0" x2="637.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="637.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L0</text>
+<line x1="675.0" y1="390.0" x2="675.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="675.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L1</text>
+<line x1="713.0" y1="390.0" x2="713.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="713.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L2</text>
+<line x1="751.0" y1="390.0" x2="751.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="751.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L3</text>
+<line x1="789.0" y1="390.0" x2="789.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="789.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L4</text>
+<line x1="827.0" y1="390.0" x2="827.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="827.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L5</text>
+<line x1="865.0" y1="390.0" x2="865.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="865.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L6</text>
+<line x1="903.0" y1="390.0" x2="903.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="903.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L7</text>
+<line x1="941.0" y1="390.0" x2="941.0" y2="394.0" stroke="#9b9a95" stroke-width="1"/>
+<text x="941.0" y="407.0" font-size="11" text-anchor="middle" fill="#52514e" font-weight="normal">L8</text>
+<line x1="580.0" y1="250.9" x2="960.0" y2="250.9" stroke="#52514e" stroke-width="1" stroke-dasharray="4,3"/>
+<polyline fill="none" stroke="#2a78d6" stroke-width="2" stroke-linejoin="round" points="599.0,151.8 637.0,342.7 675.0,170.7 713.0,159.2 751.0,135.3 789.0,139.5 827.0,131.9 865.0,132.3 903.0,116.9 941.0,165.4"/>
+<polyline fill="none" stroke="#eb6834" stroke-width="2" stroke-linejoin="round" stroke-dasharray="6,4" points="599.0,143.9 637.0,356.3 675.0,168.8 713.0,155.0 751.0,132.4 789.0,138.2 827.0,129.4 865.0,130.9 903.0,116.5 941.0,164.2"/>
+<circle cx="599.0" cy="151.8" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="595.0" y="139.9" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="637.0" cy="342.7" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="633.0" y="352.3" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="675.0" cy="170.7" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="671.0" y="164.8" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="713.0" cy="159.2" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="709.0" y="151.0" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="751.0" cy="135.3" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="747.0" y="128.4" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="789.0" cy="139.5" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="785.0" y="134.2" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="827.0" cy="131.9" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="823.0" y="125.4" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="865.0" cy="132.3" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="861.0" y="126.9" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="903.0" cy="116.9" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="899.0" y="112.5" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<circle cx="941.0" cy="165.4" r="4" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<rect x="937.0" y="160.2" width="8" height="8" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<line x1="600" y1="440" x2="626" y2="440" stroke="#2a78d6" stroke-width="2"/>
+<circle cx="613" cy="440" r="4.5" fill="#2a78d6" stroke="#2a78d6" stroke-width="2"/>
+<text x="634.0" y="444.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Pooled candidate</text>
+<line x1="600" y1="460" x2="626" y2="460" stroke="#eb6834" stroke-width="2" stroke-dasharray="6,4"/>
+<rect x="608.5" y="455.5" width="9" height="9" fill="#ffffff" stroke="#eb6834" stroke-width="2"/>
+<text x="634.0" y="464.0" font-size="12" text-anchor="start" fill="#0b0b0b" font-weight="normal">Pooled noise-only</text>
+<text x="600.0" y="486.0" font-size="12" text-anchor="start" fill="#52514e" font-weight="normal">1× = RadioML held-out 中位數</text>
+</svg>

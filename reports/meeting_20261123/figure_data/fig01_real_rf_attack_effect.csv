@@ -1,0 +1,9 @@
+figure_id,panel,dataset,fec,attack,defense,metric,numerator,denominator,value,n_calls,mean_ms,p95_ms,source_csv,source_row
+fig01,,iss_20261108,,fgsm,,prediction_change_rate (attacked != clean; NOT ASR),0,1436,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=iss_20261108, scenario=ALL, attack=fgsm"
+fig01,,iss_20261108,,pgd,,prediction_change_rate (attacked != clean; NOT ASR),0,1436,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=iss_20261108, scenario=ALL, attack=pgd"
+fig01,,iss_20261108,,cw,,prediction_change_rate (attacked != clean; NOT ASR),0,1436,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=iss_20261108, scenario=ALL, attack=cw"
+fig01,,iss_20261108,,ead,,prediction_change_rate (attacked != clean; NOT ASR),0,1436,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=iss_20261108, scenario=ALL, attack=ead"
+fig01,,r2_20261116,,fgsm,,prediction_change_rate (attacked != clean; NOT ASR),0,15,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=r2_20261116, scenario=ALL, attack=fgsm"
+fig01,,r2_20261116,,pgd,,prediction_change_rate (attacked != clean; NOT ASR),0,15,0.0,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=r2_20261116, scenario=ALL, attack=pgd"
+fig01,,r2_20261116,,cw,,prediction_change_rate (attacked != clean; NOT ASR),9,15,0.6,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=r2_20261116, scenario=ALL, attack=cw"
+fig01,,r2_20261116,,ead,,prediction_change_rate (attacked != clean; NOT ASR),13,15,0.8666666666666667,,,,real_rf/audit_unique_segments/unique_attack_summary.csv,"dataset=r2_20261116, scenario=ALL, attack=ead"

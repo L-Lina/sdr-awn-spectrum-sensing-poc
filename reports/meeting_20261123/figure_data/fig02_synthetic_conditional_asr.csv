@@ -1,0 +1,9 @@
+figure_id,panel,dataset,fec,attack,defense,metric,numerator,denominator,value,n_calls,mean_ms,p95_ms,source_csv,source_row
+fig02,,synthetic_full_chain,off,fgsm,none,conditional_asr = n_attack_success / n_clean_correct,85,157,0.5414012738853503,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=False, attack=fgsm"
+fig02,,synthetic_full_chain,on,fgsm,none,conditional_asr = n_attack_success / n_clean_correct,50,51,0.9803921568627451,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=True, attack=fgsm"
+fig02,,synthetic_full_chain,off,pgd,none,conditional_asr = n_attack_success / n_clean_correct,107,157,0.6815286624203821,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=False, attack=pgd"
+fig02,,synthetic_full_chain,on,pgd,none,conditional_asr = n_attack_success / n_clean_correct,51,51,1.0,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=True, attack=pgd"
+fig02,,synthetic_full_chain,off,cw,none,conditional_asr = n_attack_success / n_clean_correct,126,157,0.802547770700637,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=False, attack=cw"
+fig02,,synthetic_full_chain,on,cw,none,conditional_asr = n_attack_success / n_clean_correct,51,51,1.0,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=True, attack=cw"
+fig02,,synthetic_full_chain,off,ead,none,conditional_asr = n_attack_success / n_clean_correct,156,157,0.9936305732484076,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=False, attack=ead"
+fig02,,synthetic_full_chain,on,ead,none,conditional_asr = n_attack_success / n_clean_correct,51,51,1.0,,,,synthetic_full_chain/audit_final/attack_summary.csv,"mod=ALL, fec=True, attack=ead"

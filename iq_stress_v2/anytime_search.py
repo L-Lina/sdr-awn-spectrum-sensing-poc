@@ -13,8 +13,9 @@ A per-sample, budget-aware gradient optimizer over an additive perturbation
   * is interruptible -- `max_nfe` / `max_ms` bound the work, and whatever has
     been found when the budget runs out is returned (the "anytime" property);
   * keeps the *minimum-EVM* successful perturbation per sample (`best_delta`),
-    not merely the last iterate (with `refine_evm=True` that buffer is a real
-    minimization -- read its docstring entry before running an EVM study);
+    not merely the last iterate, and with `refine_evm` (ON by default) that
+    buffer falls monotonically, so a bigger budget is never worse than a
+    smaller one -- the actual anytime guarantee;
   * reports per-sample cost and time-to-success (`nfe_used`, `wall_ms`,
     `flip_nfe`, `flip_ms`) so budget-vs-success curves can be plotted without
     re-running anything.
@@ -411,7 +412,7 @@ def budgeted_search(
     success_fn: Optional[SuccessFn] = None,
     eps_evm: Optional[float] = None,
     clamp: Optional[Tuple[float, float]] = None,
-    refine_evm: bool = False,
+    refine_evm: bool = True,
     sync_cuda: bool = True,
 ) -> Tuple[Tensor, BudgetedSearchRecords]:
     """
@@ -459,8 +460,11 @@ def budgeted_search(
                 normally correct: this project's IQ is NOT confined to
                 `[-1, 1]` (~12% of samples fall outside it), so clamping would
                 inject clipping artifacts into the clean-vs-adversarial diff.
-    refine_evm  OFF by default, which is the loop exactly as specified. Worth
-                understanding before you run a minimum-EVM study:
+    refine_evm  ON by default, because it is what makes the anytime guarantee
+                monotone: `best_evm` can then only fall, so stopping at any
+                budget returns a result no worse than stopping earlier. Pass
+                `refine_evm=False` to get the loop exactly as first specified
+                (and to reproduce runs made before this became the default).
 
                 With it off, a sample that has reached the target keeps
                 stepping in the SAME descent direction with a *settle*-shrunk
@@ -735,7 +739,8 @@ def budgeted_search(
                     d_new = d_k + a_k * _unit_dir(m, norm, dims)
                     if refine_evm:
                         # already-flipped samples give perturbation energy back
-                        # instead of pushing deeper (see the refine_evm docs)
+                        # instead of pushing deeper; this is what keeps best_evm
+                        # monotone (see the refine_evm docs)
                         d_back = _shrink_toward_zero(d_k, a_k, norm, dims)
                         d_new = torch.where(_bcast(succ_s[step_sel], x.ndim), d_back, d_new)
                     if eps_evm is not None:

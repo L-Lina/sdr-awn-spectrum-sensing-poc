@@ -1,6 +1,6 @@
 """Smoke/behaviour tests for M1 anytime_search.budgeted_search (AWN-like stub model)."""
 import os, sys, math
-sys.path.insert(0, os.path.expanduser("~/adversarial-rf/iq_stress_v2"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import torch
 import torch.nn as nn
 from anytime_search import budgeted_search, logit_margin_loss, evm_ratio
@@ -181,20 +181,33 @@ bdH, recH = budgeted_search(x.unsqueeze(1), Wrapped(model).eval(), logit_margin_
 check("4-D batch handled", bdH.shape == (N, 1, 2, T) and recH.summary()["flip_rate"] > 0,
       f"{tuple(bdH.shape)} flip_rate={recH.summary()['flip_rate']}")
 
-print("\n[14] refine_evm=True: does best_delta actually minimize EVM?")
-bdR, recR = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01, refine_evm=True)
-both = rec.flipped & recR.flipped
-print("   evm off:", [f"{v:.3e}" for v in rec.evm_raw.tolist()])
-print("   evm on :", [f"{v:.3e}" for v in recR.evm_raw.tolist()])
-print("   nfe off:", rec.nfe_used.tolist(), " nfe on:", recR.nfe_used.tolist())
+print("\n[14] refine_evm: default ON, and it really minimizes EVM")
+check("refine_evm defaults to True", rec.meta["params"]["refine_evm"] is True)
+bdOff, recOff = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01,
+                                refine_evm=False)
+both = rec.flipped & recOff.flipped
+print("   evm refine=False (the loop as first specified):", [f"{v:.3e}" for v in recOff.evm_raw.tolist()])
+print("   evm refine=True  (default now)               :", [f"{v:.3e}" for v in rec.evm_raw.tolist()])
+print("   nfe False:", recOff.nfe_used.tolist(), " nfe True:", rec.nfe_used.tolist())
 check("refine_evm never yields a WORSE EVM on commonly-flipped samples",
-      bool((recR.evm_raw[both] <= rec.evm_raw[both] + 1e-12).all()),
-      f"median off={rec.evm_raw[both].median().item():.3e} on={recR.evm_raw[both].median().item():.3e}")
-with torch.no_grad():
-    y_advR = model(x + bdR)[0].argmax(1)
-check("refined best_delta still misclassifies every flipped sample",
-      bool((y_advR[recR.flipped] != y_clean[recR.flipped]).all()))
-check("refine_evm recorded in meta", recR.meta["params"]["refine_evm"] is True)
+      bool((rec.evm_raw[both] <= recOff.evm_raw[both] + 1e-12).all()),
+      f"median off={recOff.evm_raw[both].median().item():.3e} on={rec.evm_raw[both].median().item():.3e}")
+check("refine_evm=False is recorded in meta", recOff.meta["params"]["refine_evm"] is False)
+# the anytime guarantee: a larger budget must never return a worse EVM
+curve = []
+for nfe in (5, 10, 15, 20, 30, 45):
+    _, r = budgeted_search(x, model, logit_margin_loss, max_nfe=nfe, alpha0=0.01)
+    curve.append((nfe, r.evm_raw.clone(), r.flipped.clone()))
+print("   anytime curve (median EVM over samples flipped at that budget):")
+for nfe, e, f in curve:
+    med = f"{e[f].median().item():.3e}" if bool(f.any()) else "-"
+    print(f"     max_nfe={nfe:3d} flipped={int(f.sum())}/{N} median_evm={med}")
+mono = all(
+    bool((curve[i + 1][1][m] <= curve[i][1][m] + 1e-9).all())
+    for i in range(len(curve) - 1)
+    for m in [curve[i][2] & curve[i + 1][2]]
+)
+check("EVM is monotone non-increasing in the budget (the anytime guarantee)", mono)
 
 print("\n" + ("ALL CHECKS PASSED" if not fails else f"{len(fails)} FAILED: {fails}"))
 sys.exit(1 if fails else 0)

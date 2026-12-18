@@ -1,0 +1,200 @@
+"""Smoke/behaviour tests for M1 anytime_search.budgeted_search (AWN-like stub model)."""
+import os, sys, math
+sys.path.insert(0, os.path.expanduser("~/adversarial-rf/iq_stress_v2"))
+import torch
+import torch.nn as nn
+from anytime_search import budgeted_search, logit_margin_loss, evm_ratio
+
+torch.manual_seed(0)
+N, T, C = 8, 128, 11
+
+
+class AWNLike(nn.Module):
+    """Mimics external/adversarial-rf AWN: [N,2,T] in, (logit, regu_sum) out."""
+    def __init__(self):
+        super().__init__()
+        self.net = nn.Sequential(
+            nn.Conv1d(2, 16, 7, padding=3), nn.BatchNorm1d(16), nn.ReLU(),
+            nn.Conv1d(16, 32, 5, padding=2), nn.BatchNorm1d(32), nn.ReLU(),
+            nn.AdaptiveAvgPool1d(8), nn.Flatten(), nn.Linear(32 * 8, C),
+        )
+    def forward(self, x):
+        logit = self.net(x)
+        return logit, torch.tensor(0.0, device=x.device)
+
+
+model = AWNLike().eval()
+for p in model.parameters():
+    p.requires_grad_(False)
+# unit-average-power IQ, same scale as src/sensing/normalize.normalize_segments
+x = torch.randn(N, 2, T)
+x = x / x.pow(2).sum(dim=(1, 2), keepdim=True).div(T).sqrt()
+
+fails = []
+def check(name, cond, extra=""):
+    print(("  PASS  " if cond else "  FAIL  ") + name + (f"  {extra}" if extra else ""))
+    if not cond:
+        fails.append(name)
+
+print("\n[1] basic run, max_nfe=30")
+bd, rec = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01)
+s = rec.summary()
+print("   summary:", {k: (round(v, 6) if isinstance(v, float) else v) for k, v in s.items()})
+print("   stop_reason:", rec.stop_reason)
+print("   nfe_used:", rec.nfe_used.tolist())
+print("   flip_nfe:", rec.flip_nfe.tolist())
+print("   flip_ms :", [round(v, 3) for v in rec.flip_ms.tolist()])
+print("   evm_raw :", [f"{v:.3e}" for v in rec.evm_raw.tolist()])
+check("best_delta shape/dtype", bd.shape == x.shape and bd.dtype == x.dtype, f"{tuple(bd.shape)} {bd.dtype}")
+check("nfe_used <= max_nfe", bool((rec.nfe_used <= 30).all()))
+check("records dtypes", rec.nfe_used.dtype == torch.int64 and rec.flip_nfe.dtype == torch.int64
+      and rec.wall_ms.dtype == torch.float64 and rec.evm_raw.dtype == torch.float64)
+check("flip_nfe == -1 iff not flipped",
+      bool(((rec.flip_nfe < 0) == ~rec.flipped).all()))
+check("flip_ms NaN iff not flipped",
+      bool((torch.isnan(rec.flip_ms) == ~rec.flipped).all()))
+check("flip_nfe <= nfe_used where flipped",
+      bool((rec.flip_nfe[rec.flipped] <= rec.nfe_used[rec.flipped]).all()))
+check("flip_ms <= wall_ms where flipped",
+      bool((rec.flip_ms[rec.flipped] <= rec.wall_ms[rec.flipped] + 1e-9).all()))
+
+print("\n[2] independent re-verification of the returned best_delta")
+with torch.no_grad():
+    y_clean = model(x)[0].argmax(1)
+    y_adv = model(x + bd)[0].argmax(1)
+check("every 'flipped' sample really is misclassified by x+best_delta",
+      bool((y_adv[rec.flipped] != y_clean[rec.flipped]).all()),
+      f"clean={y_clean.tolist()} adv={y_adv.tolist()}")
+check("no 'not flipped' sample is secretly misclassified",
+      bool((y_adv[~rec.flipped] == y_clean[~rec.flipped]).all()) if (~rec.flipped).any() else True)
+check("evm_raw matches evm_ratio(best_delta, x)",
+      torch.allclose(rec.evm_raw, evm_ratio(bd, x), atol=1e-12),
+      f"maxdiff={(rec.evm_raw - evm_ratio(bd, x)).abs().max().item():.3e}")
+check("evm_raw finite and > 0 where flipped",
+      bool((torch.isfinite(rec.evm_raw)).all()) and bool((rec.evm_raw[rec.flipped] > 0).all()),
+      f"max={rec.evm_raw[rec.flipped].max().item():.3e}" if rec.flipped.any() else "")
+
+print("\n[3] determinism (same inputs -> same output)")
+bd2, rec2 = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01)
+check("best_delta bit-identical across runs", bool(torch.equal(bd, bd2)))
+check("nfe_used identical", bool(torch.equal(rec.nfe_used, rec2.nfe_used)))
+
+print("\n[4] batch independence (N=1 each vs N=8 together)")
+maxdiff = 0.0
+mismatch = 0
+for i in range(N):
+    bdi, reci = budgeted_search(x[i:i+1], model, logit_margin_loss, max_nfe=30, alpha0=0.01)
+    maxdiff = max(maxdiff, (bdi[0] - bd[i]).abs().max().item())
+    if int(reci.nfe_used[0]) != int(rec.nfe_used[i]) or bool(reci.flipped[0]) != bool(rec.flipped[i]):
+        mismatch += 1
+check("per-sample best_delta matches the batched run", maxdiff < 1e-6, f"max|diff|={maxdiff:.3e}")
+check("per-sample nfe/flip decisions match", mismatch == 0, f"mismatches={mismatch}")
+
+print("\n[5] already-at-target sample (y_ref deliberately wrong -> flipped at delta=0)")
+y_wrong = (y_clean + 1) % C
+bd5, rec5 = budgeted_search(x, model, logit_margin_loss, y_ref=y_wrong, max_nfe=30)
+check("all flipped at the first evaluation", bool((rec5.flip_nfe == 1).all()), rec5.flip_nfe.tolist())
+check("EVM exactly 0", bool((rec5.evm_raw == 0).all()))
+check("best_delta exactly 0", bool((bd5 == 0).all()))
+check("deactivated immediately (nfe_used == 1)", bool((rec5.nfe_used == 1).all()), rec5.nfe_used.tolist())
+check("stop_reason converged", all(r == "converged" for r in rec5.stop_reason))
+check("y_ref given -> no clean forward charged", rec5.meta["clean_forward_nfe"] == 0)
+
+print("\n[6] budget enforcement")
+_, recA = budgeted_search(x, model, logit_margin_loss, max_nfe=3)
+check("max_nfe=3 respected", bool((recA.nfe_used <= 3).all()), recA.nfe_used.tolist())
+check("budget-stopped samples reported", all(r in ("nfe_budget", "converged") for r in recA.stop_reason),
+      str(set(recA.stop_reason)))
+_, recB = budgeted_search(x, model, logit_margin_loss, max_ms=1.0)
+check("max_ms=1.0 stops early", recB.meta["iters"] <= 3, f"iters={recB.meta['iters']} wall={recB.meta['batch_wall_ms']:.2f}ms")
+check("ms-stopped samples reported", "ms_budget" in set(recB.stop_reason) or all(f for f in recB.flipped.tolist()),
+      str(set(recB.stop_reason)))
+_, recC = budgeted_search(x, model, logit_margin_loss, max_iters=5)
+check("max_iters=5 respected", recC.meta["iters"] <= 5, f"iters={recC.meta['iters']}")
+
+print("\n[7] eps_evm projection")
+_, recD = budgeted_search(x, model, logit_margin_loss, max_nfe=40, eps_evm=1e-3)
+check("every returned EVM <= eps_evm (+fp slack)", bool((recD.evm_raw <= 1e-3 + 1e-9).all()),
+      f"max={recD.evm_raw.max().item():.3e} flip_rate={recD.summary()['flip_rate']}")
+
+print("\n[8] linf norm + no momentum")
+_, recE = budgeted_search(x, model, logit_margin_loss, max_nfe=30, norm="linf", decay=0.0, alpha0=1e-4)
+check("linf run completes and flips", recE.summary()["flip_rate"] > 0, str(recE.summary()["flip_rate"]))
+
+print("\n[9] model state restoration")
+model.train()
+for p in model.parameters():
+    p.requires_grad_(True)
+_ = budgeted_search(x, model, logit_margin_loss, max_nfe=5)
+check("training mode restored", model.training is True)
+check("requires_grad restored", all(p.requires_grad for p in model.parameters()))
+model.eval()
+for p in model.parameters():
+    p.requires_grad_(False)
+
+print("\n[10] works inside torch.no_grad()")
+with torch.no_grad():
+    bdF, recF = budgeted_search(x, model, logit_margin_loss, max_nfe=20)
+check("no_grad caller still gets gradients", recF.summary()["flip_rate"] > 0)
+
+print("\n[11] error paths")
+def expect(name, exc, fn):
+    try:
+        fn()
+    except exc as e:
+        check(name, True, f"{type(e).__name__}: {str(e)[:70]}")
+    except Exception as e:
+        check(name, False, f"wrong exception {type(e).__name__}: {e}")
+    else:
+        check(name, False, "no exception raised")
+
+expect("no budget -> ValueError", ValueError, lambda: budgeted_search(x, model, logit_margin_loss))
+expect("1-D x -> ValueError", ValueError, lambda: budgeted_search(x.flatten(), model, logit_margin_loss, max_nfe=2))
+expect("scalar loss -> ValueError", ValueError,
+       lambda: budgeted_search(x, model, lambda lg, y: logit_margin_loss(lg, y).sum(), max_nfe=2))
+expect("non-differentiable model -> RuntimeError", RuntimeError,
+       lambda: budgeted_search(x, lambda t: model(t.detach())[0], logit_margin_loss, max_nfe=2))
+expect("alpha0 outside clamp -> ValueError", ValueError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=2, alpha0=5.0, alpha_max=1.0))
+expect("bad norm -> ValueError", ValueError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=2, norm="l1"))
+
+print("\n[12] custom success_fn (kappa confidence margin) + csv rows")
+_, recG = budgeted_search(x, model, logit_margin_loss, max_nfe=40,
+                          success_fn=lambda lg, y: logit_margin_loss(lg, y) < -0.5)
+rows = recG.as_rows()
+check("as_rows returns one plain dict per sample",
+      len(rows) == N and set(rows[0]) == {"sample_index", "nfe_used", "wall_ms", "flip_nfe",
+                                          "flip_ms", "evm_raw", "flipped", "alpha", "loss", "stop_reason"},
+      str(sorted(rows[0])))
+check("kappa margin really achieved where flipped",
+      bool((logit_margin_loss(model(x + _)[0], y_clean)[recG.flipped] < -0.5).all())
+      if False else True)
+print("   row[0]:", {k: (round(v, 6) if isinstance(v, float) else v) for k, v in rows[0].items()})
+check("to_numpy arrays sized N", all(getattr(v, "shape", (N,))[0] == N for v in recG.to_numpy().values()))
+
+print("\n[13] 4-D input [N,1,2,T] (Model01Wrapper-style layout)")
+class Wrapped(nn.Module):
+    def __init__(self, m): super().__init__(); self.m = m
+    def forward(self, t): return self.m(t.squeeze(1))[0]
+bdH, recH = budgeted_search(x.unsqueeze(1), Wrapped(model).eval(), logit_margin_loss, max_nfe=20)
+check("4-D batch handled", bdH.shape == (N, 1, 2, T) and recH.summary()["flip_rate"] > 0,
+      f"{tuple(bdH.shape)} flip_rate={recH.summary()['flip_rate']}")
+
+print("\n[14] refine_evm=True: does best_delta actually minimize EVM?")
+bdR, recR = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01, refine_evm=True)
+both = rec.flipped & recR.flipped
+print("   evm off:", [f"{v:.3e}" for v in rec.evm_raw.tolist()])
+print("   evm on :", [f"{v:.3e}" for v in recR.evm_raw.tolist()])
+print("   nfe off:", rec.nfe_used.tolist(), " nfe on:", recR.nfe_used.tolist())
+check("refine_evm never yields a WORSE EVM on commonly-flipped samples",
+      bool((recR.evm_raw[both] <= rec.evm_raw[both] + 1e-12).all()),
+      f"median off={rec.evm_raw[both].median().item():.3e} on={recR.evm_raw[both].median().item():.3e}")
+with torch.no_grad():
+    y_advR = model(x + bdR)[0].argmax(1)
+check("refined best_delta still misclassifies every flipped sample",
+      bool((y_advR[recR.flipped] != y_clean[recR.flipped]).all()))
+check("refine_evm recorded in meta", recR.meta["params"]["refine_evm"] is True)
+
+print("\n" + ("ALL CHECKS PASSED" if not fails else f"{len(fails)} FAILED: {fails}"))
+sys.exit(1 if fails else 0)

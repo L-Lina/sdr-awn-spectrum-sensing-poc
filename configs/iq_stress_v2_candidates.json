@@ -1,0 +1,183 @@
+{
+  "experiment_name": "iq_stress_v2_candidates_20261218",
+
+  "_comment_scope": [
+    "Standalone config for the iq_stress_v2 candidates (M1 / M2-PGD / M1M2).",
+    "It does NOT replace or modify configs/hailo_full_matrix.json: the 17-attack",
+    "formal matrix keeps its own config, its own result paths and its own",
+    "profile ids. Everything below is additive."
+  ],
+
+  "inherits_formal_config": "configs/hailo_full_matrix.json",
+  "_comment_inheritance": [
+    "AWN/AMC evaluation parameters (dataset, checkpoint, modulations, snrs,",
+    "sample_indices, sensing block) are copied from the formal config so a run",
+    "here is comparable with the formal matrix sample for sample. Keep them in",
+    "sync with hailo_full_matrix.json if that file changes; they are duplicated",
+    "rather than referenced so this config can be loaded on its own."
+  ],
+
+  "hash_namespace": "iq_stress_v2",
+  "results_subdir": "results/iq_stress_v2",
+  "_comment_hash_namespace": [
+    "Independent namespace: every result key, cache key and output directory for",
+    "these candidates is prefixed with hash_namespace, so an M1_v0 row can never",
+    "collide with or overwrite a formal-matrix row even if some other field",
+    "matches. The repo has no global run-hash mechanism (results are keyed by",
+    "experiment_name + profile id), so this prefix IS the namespace boundary --",
+    "write results under results_subdir and nowhere else."
+  ],
+
+  "dataset_path": "data/RML2016.10a_dict.pkl",
+  "checkpoint_path": "external/adversarial-rf/2016.10a_AWN.pkl",
+
+  "eval_pipeline": "v1",
+  "_comment_eval_pipeline": [
+    "v1 (default) = the unchanged execution path for the existing attacks.",
+    "v2 = the bit-safe optimized path (AttackAdapter(eval_pipeline_v2=True)),",
+    "which is asserted bit-identical to v1 by iq_stress_v2/smoke_v2_bitsafe.py.",
+    "This switch does not apply to the three candidates below: they have no v1",
+    "legacy path to preserve.",
+    "For an interleaved V1-vs-V2 benchmark inside one run, construct two",
+    "AttackAdapters (eval_pipeline_v2=False / True) and alternate between them --",
+    "iq_stress_v2/run_local_verify.py --with-v1v2 <attack> does exactly that."
+  ],
+
+  "modulations": [
+    "8PSK", "AM-DSB", "AM-SSB", "BPSK", "CPFSK", "GFSK",
+    "PAM4", "QAM16", "QAM64", "QPSK", "WBFM"
+  ],
+
+  "snrs": [
+    -20, -18, -16, -14, -12,
+    -10, -8, -6, -4, -2,
+    0, 2, 4, 6, 8,
+    10, 12, 14, 16, 18
+  ],
+
+  "sample_indices": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
+
+  "sensing": {
+    "n_samples": 8192,
+    "embed_snr_margin": 20.0,
+    "threshold_factor": 1.5,
+    "sensing_window_size": 128,
+    "min_region_len": 0,
+    "merge_gap": 0,
+    "segment_len": 128,
+    "segment_hop": 1,
+    "alignment_policy": "max-energy",
+    "awn_preprocess": "radioml-native",
+    "base_seed": 42
+  },
+
+  "candidate_registry": {
+    "M1_v0": {
+      "attack": "m1",
+      "module": "iq_stress_v2/anytime_search.py:budgeted_search",
+      "projection": null,
+      "description": "Budgeted anytime search, no projection."
+    },
+    "M2_PGD_v0": {
+      "attack": "m2-pgd",
+      "module": "src/adapters/attack_adapter.py:_pgd_raw_with_projection",
+      "projection": "signal_projection.SignalProjection",
+      "description": "Raw-domain L-inf PGD with Pi_M2 applied after each update: the pure-projection control group."
+    },
+    "M1M2_v0": {
+      "attack": "m1m2",
+      "module": "iq_stress_v2/anytime_search.py:budgeted_search + signal_projection.SignalProjection",
+      "projection": "signal_projection.SignalProjection",
+      "description": "Budgeted anytime search with Pi_M2 as a per-step projection hook."
+    }
+  },
+
+  "_comment_eps_semantics": [
+    "These three run in the RAW IQ domain, not in Model01Wrapper's per-sample",
+    "min-max [0,1] domain that every torchattacks attack uses. Therefore:",
+    "  * m2-pgd's eps is a RAW L-inf radius and is NOT comparable with the",
+    "    formal matrix's pgd eps (roughly eps_raw ~ eps_01 * (amax - amin));",
+    "    m2-pgd is the control group for m1m2, not a replacement for pgd.",
+    "  * m1 / m1m2 IGNORE eps entirely (a minimum-EVM search is unconstrained by",
+    "    design). eps is kept at 0.0 below to make that explicit; set",
+    "    params.eps_evm for an actual EVM ceiling.",
+    "Each run's meta records this under attack_eps_semantics."
+  ],
+
+  "attacks": [
+    {
+      "name": "m1",
+      "profiles": [
+        {
+          "id": "M1_v0",
+          "eps": 0.0,
+          "params": {
+            "max_nfe": 50,
+            "alpha0": 0.01,
+            "norm": "l2",
+            "decay": 1.0,
+            "refine_evm": true,
+            "stop_alpha": 0.0001
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "m2-pgd",
+      "profiles": [
+        {
+          "id": "M2_PGD_v0",
+          "eps": 0.03,
+          "params": {
+            "pgd_steps": 10,
+            "band": true,
+            "band_beta": 0.9,
+            "band_channel_mode": "complex",
+            "symbol": false,
+            "constant_modulus": false,
+            "proj_cycles": 1
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "m1m2",
+      "profiles": [
+        {
+          "id": "M1M2_v0",
+          "eps": 0.0,
+          "params": {
+            "max_nfe": 50,
+            "alpha0": 0.01,
+            "norm": "l2",
+            "decay": 1.0,
+            "refine_evm": true,
+            "stop_alpha": 0.0001,
+            "band": true,
+            "band_beta": 0.9,
+            "band_channel_mode": "complex",
+            "symbol": false,
+            "constant_modulus": false,
+            "proj_cycles": 1
+          }
+        }
+      ]
+    }
+  ],
+
+  "_comment_projection_defaults": [
+    "band-only (symbol and constant_modulus off) with proj_cycles=1 is the",
+    "default on purpose. signal_projection's COMPOSITION section documents the",
+    "measured reason: every combination that includes the constant-modulus",
+    "projection has an essentially trivial intersection, so a POCS composite",
+    "annihilates the perturbation (energy_retained ~1e-28). Enable a second",
+    "projection only with proj_cycles=1 ('last operator wins'), and always read",
+    "meta['energy_retained'] before trusting the result.",
+    "symbol_length is left unset: the repo pins sps=8 only for the synthetic",
+    "burst path, and the RadioML AMC path carries no samples-per-symbol",
+    "metadata, so set it explicitly per experiment rather than inheriting a",
+    "default that was never measured for this dataset."
+  ]
+}

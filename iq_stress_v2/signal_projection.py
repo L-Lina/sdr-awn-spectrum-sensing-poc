@@ -651,7 +651,20 @@ class SignalProjection:
     the FIRST call and reuses it for every later call, so the operator keeps
     projecting onto the same subspace instead of drifting as the perturbation's
     spectrum changes. Call `reset()` to resolve again on the next call.
+
+    The pin is keyed by ROW INDEX, not by position: `__call__(delta, x, idx)`
+    takes the rows' indices in the original batch, so an optimizer that shrinks
+    its batch as samples finish (anytime_search's `active_mask`) keeps each
+    sample's own k. Rows seen for the first time are resolved then and there,
+    and the pin buffer grows as needed. Without `idx` the rows are taken
+    positionally, which is correct only for a batch of fixed composition.
+    `band_k` holds the pin buffer (-1 marks a row that has not been resolved
+    yet), which is why it must not be set together with `band_beta`.
     """
+
+    def __post_init__(self) -> None:
+        if self.band and self.band_k is not None and self.band_beta is not None:
+            raise ValueError("set exactly one of band_k= or band_beta= (band_k also holds the pin buffer)")
 
     band: bool = False
     band_k: Optional[Union[int, Tensor]] = None
@@ -675,10 +688,51 @@ class SignalProjection:
             self.band_k = None
         self.last_info = None
 
-    def __call__(self, delta: Tensor, x: Optional[Tensor] = None) -> Tensor:
-        use_k, use_beta = self.band_k, self.band_beta
-        if self.band and use_k is not None:
-            use_beta = None
+    def _pinned_k(self, delta: Tensor, idx: Optional[Tensor]) -> Tensor:
+        """Per-row pinned k, resolving (and remembering) rows not seen before."""
+        n = int(delta.shape[0])
+        device = delta.device
+        rows = (torch.arange(n, device=device) if idx is None
+                else idx.to(device=device, dtype=torch.int64))
+        if rows.ndim != 1 or int(rows.shape[0]) != n:
+            raise ValueError(f"idx must be a 1-D index of length {n}, got {tuple(rows.shape)}")
+        tail = () if self.band_channel_mode == "complex" else (2,)
+        need = int(rows.max().item()) + 1
+
+        buf = self.band_k if isinstance(self.band_k, Tensor) else None
+        if buf is None or int(buf.shape[0]) < need:
+            grown = torch.full((need, *tail), -1, dtype=torch.int64, device=device)
+            if buf is not None:
+                grown[: int(buf.shape[0])] = buf.to(device=device, dtype=torch.int64)
+            buf = grown
+
+        cur = buf.index_select(0, rows)
+        unknown = cur < 0
+        if unknown.ndim > 1:
+            unknown = unknown.any(dim=tuple(range(1, unknown.ndim)))
+        if bool(unknown.any()):
+            fresh = resolve_band_k(delta, float(self.band_beta), channel_mode=self.band_channel_mode)
+            sel = unknown.nonzero(as_tuple=False).flatten()
+            buf[rows.index_select(0, sel)] = fresh.index_select(0, sel)
+            cur = buf.index_select(0, rows)
+        self.band_k = buf
+        return cur
+
+    def __call__(self, delta: Tensor, x: Optional[Tensor] = None,
+                 idx: Optional[Tensor] = None) -> Tensor:
+        idx_t = None if idx is None else torch.as_tensor(idx, dtype=torch.int64, device=delta.device)
+        use_k: Optional[Union[int, Tensor]] = None
+        use_beta: Optional[float] = None
+        if self.band:
+            if self.band_beta is not None and self.pin_band_k:
+                use_k = self._pinned_k(delta, idx_t)
+            elif self.band_beta is not None:
+                use_beta = self.band_beta  # re-resolved on every call: see resolve_band_k's note
+            elif isinstance(self.band_k, Tensor):
+                use_k = (self.band_k if idx_t is None or int(self.band_k.shape[0]) == int(delta.shape[0])
+                         else self.band_k.index_select(0, idx_t))
+            else:
+                use_k = self.band_k
         out, info = project(
             delta, x,
             band=self.band, band_k=use_k, band_beta=use_beta,
@@ -690,6 +744,4 @@ class SignalProjection:
             n_cycles=self.n_cycles, tol=self.tol, return_info=True,
         )
         self.last_info = info
-        if self.band and self.pin_band_k and self.band_k is None:
-            self.band_k = info["band_k"]
         return out

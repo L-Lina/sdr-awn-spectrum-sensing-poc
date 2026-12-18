@@ -209,5 +209,73 @@ mono = all(
 )
 check("EVM is monotone non-increasing in the budget (the anytime guarantee)", mono)
 
+print("\n[15] proj_fn hook (Part A: the M1M2 candidate)")
+from signal_projection import SignalProjection, band_limit, symbol_align, resolve_band_k
+
+# M1 must be untouched by the mere existence of the hook
+bdI, recI = budgeted_search(x, model, logit_margin_loss, max_nfe=30, alpha0=0.01,
+                            proj_fn=lambda delta, xx: delta)
+check("identity hook == proj_fn=None, bit-identical best_delta", torch.equal(bdI, bd))
+check("identity hook == proj_fn=None, identical records",
+      torch.equal(recI.nfe_used, rec.nfe_used) and torch.equal(recI.evm_raw, rec.evm_raw)
+      and torch.equal(recI.flip_nfe, rec.flip_nfe) and recI.stop_reason == rec.stop_reason)
+check("meta labels the candidate", rec.meta["candidate"] == "M1" and recI.meta["candidate"] == "M1M2",
+      f"{rec.meta['candidate']} / {recI.meta['candidate']}")
+check("proj_calls counted", recI.meta["proj_calls"] > 0 and rec.meta["proj_calls"] == 0,
+      f"{recI.meta['proj_calls']} vs {rec.meta['proj_calls']}")
+
+# real M1M2: band-limited candidates
+op = SignalProjection(band=True, band_beta=0.9)
+bdM, recM = budgeted_search(x, model, logit_margin_loss, max_nfe=40, alpha0=0.01, proj_fn=op)
+check("SignalProjection is detected as the 3-arg (idx-aware) form", recM.meta["proj_takes_idx"] is True)
+check("the pin covers every row of the batch",
+      isinstance(op.band_k, torch.Tensor) and int(op.band_k.shape[0]) == N and bool((op.band_k > 0).all()),
+      f"band_k={op.band_k.tolist()}")
+reproj = op(bdM, x)   # full batch, positional rows
+check("returned best_delta lies in the band subspace (re-projection is a no-op)",
+      float((reproj - bdM).abs().max().item()) / max(float(bdM.abs().max().item()), 1e-30) <= 1e-6,
+      f"peak-relative={float((reproj - bdM).abs().max().item()) / max(float(bdM.abs().max().item()), 1e-30):.3e}")
+sig_bins = []
+for i in range(N):
+    sp = torch.fft.fft(torch.complex(bdM[i, 0].double(), bdM[i, 1].double()))
+    m = sp.abs()
+    sig_bins.append(int((m > 1e-6 * m.amax().clamp_min(1e-30)).sum().item()))
+check("each row keeps at most its own pinned k bins",
+      all(b <= int(k) for b, k in zip(sig_bins, op.band_k.tolist())),
+      f"bins={sig_bins} k={op.band_k.tolist()}")
+with torch.no_grad():
+    y_advM = model(x + bdM)[0].argmax(1)
+check("M1M2 flipped samples really are misclassified",
+      bool((y_advM[recM.flipped] != y_clean[recM.flipped]).all()),
+      f"flip_rate={recM.summary()['flip_rate']}")
+print(f"   M1   flip_rate={rec.summary()['flip_rate']}  median_evm={rec.evm_raw[rec.flipped].median().item():.3e}")
+print(f"   M1M2 flip_rate={recM.summary()['flip_rate']}  "
+      f"median_evm={recM.evm_raw[recM.flipped].median().item():.3e}" if bool(recM.flipped.any())
+      else f"   M1M2 flip_rate=0.0")
+
+# symbol-block hook: every returned candidate must be block-constant
+op2 = SignalProjection(symbol=True, symbol_length=8)
+bdS, recS = budgeted_search(x, model, logit_margin_loss, max_nfe=30, proj_fn=op2)
+blocks = bdS.reshape(N, 2, T // 8, 8)
+check("symbol-hook candidates are block-constant",
+      float((blocks - blocks[..., :1]).abs().max().item()) == 0.0)
+
+# records schema is unchanged by the hook
+check("records schema unchanged with a hook",
+      set(recM.to_numpy()) == set(rec.to_numpy()))
+
+# a misbehaving hook must fail loudly
+expect("hook changing shape -> ValueError", ValueError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=3,
+                               proj_fn=lambda d, xx: d[:, :, :64]))
+expect("hook changing dtype -> TypeError", TypeError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=3,
+                               proj_fn=lambda d, xx: d.double()))
+expect("hook returning a non-tensor -> TypeError", TypeError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=3,
+                               proj_fn=lambda d, xx: d.cpu().numpy()))
+expect("non-callable proj_fn -> TypeError", TypeError,
+       lambda: budgeted_search(x, model, logit_margin_loss, max_nfe=3, proj_fn=17))
+
 print("\n" + ("ALL CHECKS PASSED" if not fails else f"{len(fails)} FAILED: {fails}"))
 sys.exit(1 if fails else 0)

@@ -18,7 +18,11 @@ A per-sample, budget-aware gradient optimizer over an additive perturbation
     smaller one -- the actual anytime guarantee;
   * reports per-sample cost and time-to-success (`nfe_used`, `wall_ms`,
     `flip_nfe`, `flip_ms`) so budget-vs-success curves can be plotted without
-    re-running anything.
+    re-running anything;
+  * takes an optional per-step projection hook (`proj_fn`), which is how the
+    M1M2 candidate is built: pass `signal_projection.SignalProjection` and
+    every candidate the search evaluates is constrained to the communication
+    structure subspace. `proj_fn=None` (default) is plain M1.
 
 VERIFIED INTERFACE (read from the sibling PoC repo, not assumed)
 ----------------------------------------------------------------
@@ -105,6 +109,7 @@ Usage
 
 from __future__ import annotations
 
+import inspect
 import math
 import time
 from dataclasses import dataclass
@@ -297,6 +302,28 @@ def _eval_batch(
     return logits.detach(), loss.detach(), grad.detach()
 
 
+def _apply_proj(
+    proj_fn: Callable[..., Tensor],
+    delta_sub: Tensor,
+    x_sub: Tensor,
+    idx: Tensor,
+    takes_idx: bool,
+) -> Tensor:
+    """Call the per-step projection hook and check what it gave back."""
+    out = proj_fn(delta_sub, x_sub, idx) if takes_idx else proj_fn(delta_sub, x_sub)
+    if not isinstance(out, Tensor):
+        raise TypeError(f"proj_fn must return a Tensor, got {type(out).__name__}")
+    if out.shape != delta_sub.shape:
+        raise ValueError(
+            f"proj_fn must preserve shape: got {tuple(out.shape)} for input {tuple(delta_sub.shape)}"
+        )
+    if out.dtype != delta_sub.dtype:
+        raise TypeError(
+            f"proj_fn must preserve dtype: got {out.dtype} for input {delta_sub.dtype}"
+        )
+    return out.detach()
+
+
 # --------------------------------------------------------------------------- #
 # result container
 # --------------------------------------------------------------------------- #
@@ -413,6 +440,7 @@ def budgeted_search(
     eps_evm: Optional[float] = None,
     clamp: Optional[Tuple[float, float]] = None,
     refine_evm: bool = True,
+    proj_fn: Optional[Callable[..., Tensor]] = None,
     sync_cuda: bool = True,
 ) -> Tuple[Tensor, BudgetedSearchRecords]:
     """
@@ -484,6 +512,33 @@ def budgeted_search(
                 the *settle* rule is a bisection on the boundary, so `best_evm`
                 falls monotonically and `best_delta` really is the
                 minimum-EVM success seen. Costs more NFE per sample.
+    proj_fn     optional per-step projection hook, called as
+                `proj_fn(delta, x)` -- or `proj_fn(delta, x, idx)` if its
+                signature takes a third positional parameter, where `idx` are
+                the row indices of the active sub-batch in the ORIGINAL batch.
+                It is applied to the freshly updated `delta` at the END of each
+                iteration, i.e. after the step (and after `eps_evm` /`clamp`)
+                and BEFORE the margin loss and EVM of that candidate are
+                computed at the next evaluation, so every recorded loss,
+                success flag and `evm_raw` belongs to the PROJECTED candidate
+                and `best_delta` is itself projected. Must return a tensor of
+                the same shape and dtype it was given.
+
+                `None` (default) keeps the search bit-identical to a build
+                without this parameter; M1 behaviour is untouched. Passing
+                `signal_projection.SignalProjection` gives the M1M2 candidate.
+
+                Order note: `eps_evm` and `clamp` are applied BEFORE the hook.
+                An EVM ceiling still holds afterwards for any non-expansive
+                hook, which every projection in `signal_projection` is (they
+                are orthogonal projections, so ||Pi(d)|| <= ||d||); a hook that
+                can grow the norm would invalidate `eps_evm`.
+
+                The hook sees only the ACTIVE sub-batch. A hook carrying
+                per-sample state (such as a pinned `band_k`) must therefore key
+                that state by `idx`, not by position -- which is exactly why
+                the three-argument form exists, and what
+                `SignalProjection.__call__(delta, x, idx)` does.
     sync_cuda   `torch.cuda.synchronize()` around each timed region when `x` is
                 on CUDA, so `wall_ms` / `flip_ms` are not meaningless async
                 launch times.
@@ -545,6 +600,25 @@ def budgeted_search(
         clamp = (lo, hi)
     if success_fn is not None and not callable(success_fn):
         raise TypeError("success_fn must be callable")
+    proj_takes_idx = False
+    if proj_fn is not None:
+        if not callable(proj_fn):
+            raise TypeError("proj_fn must be callable")
+        # probe the arity ONCE, outside the loop: three positional parameters
+        # means the hook wants the active rows' original indices
+        try:
+            sig = inspect.signature(proj_fn)
+            positional = [
+                prm for prm in sig.parameters.values()
+                if prm.kind in (prm.POSITIONAL_ONLY, prm.POSITIONAL_OR_KEYWORD)
+            ]
+            if any(prm.kind is prm.VAR_POSITIONAL for prm in sig.parameters.values()):
+                proj_takes_idx = True
+            else:
+                bound = len(positional) - (1 if inspect.ismethod(proj_fn) else 0)
+                proj_takes_idx = bound >= 3
+        except (TypeError, ValueError):
+            proj_takes_idx = False  # un-introspectable callable: use the 2-arg form
 
     x = x.detach()
     n = int(x.shape[0])
@@ -591,6 +665,7 @@ def budgeted_search(
         nonfinite_grad_iters = 0
         nonfinite_loss_iters = 0
         clean_forward_nfe = 0
+        proj_calls = 0
 
         # ---- reference labels: the model's own clean prediction ------------
         if y_ref is None:
@@ -748,6 +823,11 @@ def budgeted_search(
                     if clamp is not None:
                         x_k = x.index_select(0, k)
                         d_new = (x_k + d_new).clamp(min=clamp[0], max=clamp[1]) - x_k
+                    if proj_fn is not None:
+                        d_new = _apply_proj(
+                            proj_fn, d_new, x.index_select(0, k), k, proj_takes_idx
+                        )
+                        proj_calls += 1
                     delta[k] = d_new
 
         # ---- 5. finalize ------------------------------------------------------
@@ -780,6 +860,10 @@ def budgeted_search(
             "y_ref_source": "clean_prediction" if clean_forward_nfe else "caller",
             "nonfinite_grad_iters": nonfinite_grad_iters,
             "nonfinite_loss_iters": nonfinite_loss_iters,
+            "proj_fn": None if proj_fn is None else type(proj_fn).__name__,
+            "proj_takes_idx": proj_takes_idx,
+            "proj_calls": proj_calls,
+            "candidate": "M1" if proj_fn is None else "M1M2",
             "budget": {"max_nfe": max_nfe, "max_ms": max_ms, "max_iters": max_iters},
             "params": {
                 "alpha0": float(alpha0), "decay": float(decay), "norm": norm,
